@@ -25,6 +25,10 @@
   <!-- Canvas Confetti -->
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
 
+  <!-- Google Firebase Realtime Database SDKs for Realtime Cloud Sync -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
   <!-- Tailwind Configuration -->
   <script>
     tailwind.config = {
@@ -189,6 +193,12 @@
         <button onclick="openPhoneModal()" class="flex items-center gap-2 bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white px-3.5 py-2 rounded-xl text-xs font-bold transition-all shadow-md shadow-cyan-500/20">
           <i data-lucide="smartphone" class="w-4 h-4"></i>
           <span>فتح على الهاتف 📱</span>
+        </button>
+
+        <!-- Realtime Cloud Sync Status Button -->
+        <button id="cloudSyncStatusBtn" onclick="openCloudSyncModal()" class="bg-slate-900 border border-slate-700 hover:border-cyan-500/50 px-3 py-1.5 rounded-xl flex items-center gap-1.5 text-xs font-bold text-slate-300 shadow-inner transition cursor-pointer">
+          <span class="w-2 h-2 rounded-full bg-amber-400" id="cloudStatusDot"></span>
+          <span id="cloudStatusText">مزامنة سحابية (اضغط للربط ☁️)</span>
         </button>
 
         <!-- Fixed Algerian Dinar Badge -->
@@ -961,6 +971,90 @@
   </div>
 
   <!-- ========================================== -->
+  <!-- MODAL: CLOUD SYNC & FIREBASE SETUP        -->
+  <!-- ========================================== -->
+  <div id="cloudSyncModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-md hidden flex items-center justify-center p-4 overflow-y-auto">
+    <div class="glass-card rounded-3xl max-w-xl w-full border border-cyan-500/40 p-6 space-y-4 shadow-2xl my-auto text-right">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+          <i data-lucide="cloud-lightning" class="w-5 h-5 text-amber-400"></i>
+          <span>مركز المزامنة السحابية المباشرة (Live Realtime Sync)</span>
+        </h3>
+        <button onclick="closeCloudSyncModal()" class="text-slate-400 hover:text-white p-1 rounded-lg">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Current Status Card -->
+      <div class="p-3.5 rounded-2xl border flex items-center justify-between" id="cloudModalStatusBox">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-slate-800 flex items-center justify-center shrink-0" id="cloudModalStatusIcon">
+            <i data-lucide="cloud" class="w-5 h-5 text-slate-400"></i>
+          </div>
+          <div>
+            <div class="text-xs font-bold text-white" id="cloudModalStatusTitle">حالة الاتصال السحابي: محلي فقط</div>
+            <div class="text-[11px] text-slate-400" id="cloudModalStatusDesc">البيانات تحفظ في هذا الجهاز فقط. اربط السحابة لتتزامن تلقائياً بين الهاتف والحاسوب.</div>
+          </div>
+        </div>
+        <button onclick="disconnectCloud()" id="cloudDisconnectBtn" class="hidden text-rose-400 hover:text-rose-300 text-xs font-bold bg-rose-950/40 border border-rose-800/40 px-3 py-1.5 rounded-xl transition shrink-0">
+          قطع الاتصال
+        </button>
+      </div>
+
+      <!-- Explanatory note -->
+      <div class="bg-cyan-950/40 border border-cyan-500/30 rounded-2xl p-3.5 text-xs text-slate-300 space-y-1.5 leading-relaxed">
+        <div class="font-bold text-cyan-300 flex items-center gap-1.5">
+          <i data-lucide="info" class="w-4 h-4"></i>
+          <span>كيف تعمل المزامنة التلقائية الحية؟</span>
+        </div>
+        <p class="text-[11px] text-slate-300">
+          عند ربط الموقع بـ <strong>Google Firebase (سحابة مجانية 100% مدى الحياة من Google)</strong>، تصبح أي عملية إضافة أو تعديل لزبون على هاتفك تظهر فوراً في شاشة حاسوبك في نفس اللحظة بدون إرسال أي روابط!
+        </p>
+      </div>
+
+      <!-- Setup Input -->
+      <div class="space-y-2">
+        <label class="block text-xs font-bold text-slate-200">
+          إعدادات Google Firebase Config (الصق كود الإعدادات أو JSON هنا):
+        </label>
+        <textarea id="firebaseConfigInput" rows="4" placeholder='الصق كود firebaseConfig هنا مباشرة:
+const firebaseConfig = {
+  apiKey: "...",
+  databaseURL: "https://your-app-default-rtdb.firebaseio.com",
+  projectId: "...",
+  ...
+};' class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-xs text-cyan-300 font-mono focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 select-all"></textarea>
+      </div>
+
+      <div class="flex items-center gap-2 pt-1">
+        <button onclick="saveAndConnectFirebase()" class="flex-1 flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white py-2.5 rounded-xl text-xs font-bold transition shadow-lg shadow-emerald-600/20">
+          <i data-lucide="check-circle" class="w-4 h-4"></i>
+          <span>حفظ وتفعيل المزامنة الحية ⚡</span>
+        </button>
+        <button onclick="shareCloudSetupLink()" class="flex items-center justify-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 px-3.5 py-2.5 rounded-xl text-xs font-bold transition border border-slate-700" title="نسخ رابط ينقل إعدادات السحابة لهاتفك">
+          <i data-lucide="share-2" class="w-4 h-4 text-cyan-400"></i>
+          <span>نقل الإعدادات للهاتف 📱</span>
+        </button>
+      </div>
+
+      <!-- Quick Guide -->
+      <details class="bg-slate-900/60 border border-slate-800 rounded-2xl p-3 text-xs text-slate-400 cursor-pointer">
+        <summary class="font-bold text-slate-300 select-none flex items-center gap-2">
+          <i data-lucide="help-circle" class="w-4 h-4 text-cyan-400"></i>
+          <span>كيف أحصل على كود Firebase مجاناً في دقيقتين؟ (خطوات سريعة)</span>
+        </summary>
+        <div class="mt-2.5 space-y-1.5 text-[11px] text-slate-300 leading-relaxed border-t border-slate-800 pt-2.5">
+          <p>1. افتح: <a href="https://console.firebase.google.com" target="_blank" class="text-cyan-400 underline font-mono">console.firebase.google.com</a> واضغط <strong>Create a project</strong>.</p>
+          <p>2. من القائمة الجانبية: اضغط <strong>Build</strong> ثم <strong>Realtime Database</strong> واضغط <strong>Create Database</strong>.</p>
+          <p>3. في تبويب <strong>Rules</strong>: اجعل <code>".read": true</code> و <code>".write": true</code> واضغط <strong>Publish</strong>.</p>
+          <p>4. اذهب إلى إعدادات المشروع (أيقونة الترس ⚙️ في الأعلى) ثم في الأسفل اضغط أيقونة الويب <code>&lt;/&gt;</code> وانسخ كود <strong>firebaseConfig</strong> والصقه هنا واضغط حفظ!</p>
+        </div>
+      </details>
+
+    </div>
+  </div>
+
+  <!-- ========================================== -->
   <!-- MODAL: ADMIN SHARE POPUP                   -->
   <!-- ========================================== -->
   <div id="adminShareModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-md hidden flex items-center justify-center p-4">
@@ -1130,6 +1224,9 @@
       if (typeof updateShareLinksInDOM === 'function') {
         updateShareLinksInDOM();
       }
+      if (typeof syncDataToCloud === 'function') {
+        syncDataToCloud(list);
+      }
     }
 
     // Function to clear all customers
@@ -1147,12 +1244,21 @@
       document.getElementById('subStartDate').value = today;
       calculateExpiryDate();
 
+      // Check URL parameters for cloud setup
+      if (typeof checkUrlForCloudSetup === 'function') {
+        checkUrlForCloudSetup();
+      }
+
+      // Initialize Realtime Cloud Sync
+      if (typeof initCloudSync === 'function') {
+        initCloudSync();
+      }
+
       // Update everything
       updateDashboard();
       if (typeof updateShareLinksInDOM === 'function') {
         updateShareLinksInDOM();
       }
-      updateDashboard();
       runStandaloneCalc();
       lucide.createIcons();
     });
@@ -2225,6 +2331,223 @@
         toast.classList.add('translate-y-20', 'opacity-0');
         toast.classList.remove('translate-y-0', 'opacity-100');
       }, 3500);
+    }
+
+    // ============================================
+    // GOOGLE FIREBASE REALTIME CLOUD SYNC
+    // ============================================
+    let firebaseAppInstance = null;
+    let firebaseDbInstance = null;
+    let isCloudConnected = false;
+    const FIREBASE_STORAGE_KEY = 'hsy_shop_firebase_cfg_v1';
+
+    function openCloudSyncModal() {
+      const savedConfig = localStorage.getItem(FIREBASE_STORAGE_KEY);
+      if (savedConfig) {
+        document.getElementById('firebaseConfigInput').value = savedConfig;
+      }
+      document.getElementById('cloudSyncModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeCloudSyncModal() {
+      document.getElementById('cloudSyncModal').classList.add('hidden');
+    }
+
+    // Helper: Parse Firebase config from raw text or JSON
+    function parseFirebaseConfig(raw) {
+      if (!raw || !raw.trim()) return null;
+      let text = raw.trim();
+      
+      // If user pasted "const firebaseConfig = { ... };"
+      if (text.includes('{') && text.includes('}')) {
+        const start = text.indexOf('{');
+        const end = text.lastIndexOf('}');
+        text = text.substring(start, end + 1);
+      }
+
+      // Try direct JSON.parse
+      try {
+        return JSON.parse(text);
+      } catch (e) {
+        // Fallback: evaluate JS object safely
+        try {
+          const fn = new Function('return (' + text + ');');
+          const obj = fn();
+          if (obj && typeof obj === 'object') return obj;
+        } catch(err2) {
+          console.error('Failed to parse config:', err2);
+        }
+      }
+      return null;
+    }
+
+    function initCloudSync() {
+      const saved = localStorage.getItem(FIREBASE_STORAGE_KEY);
+      if (!saved) {
+        updateCloudStatusUI(false);
+        return;
+      }
+
+      const config = parseFirebaseConfig(saved);
+      if (!config || !config.databaseURL) {
+        updateCloudStatusUI(false);
+        return;
+      }
+
+      try {
+        if (!window.firebase) {
+          console.warn('Firebase SDK not loaded yet');
+          return;
+        }
+
+        // Initialize Firebase App if not already initialized
+        if (!firebaseAppInstance) {
+          const appName = 'hsyShop_' + Math.random().toString(36).substring(2, 6);
+          firebaseAppInstance = firebase.initializeApp(config, appName);
+        }
+        firebaseDbInstance = firebase.database(firebaseAppInstance);
+
+        // Listen for Realtime Changes from Phone / PC
+        firebaseDbInstance.ref('hsy_subscriptions').on('value', (snapshot) => {
+          const cloudData = snapshot.val();
+          if (Array.isArray(cloudData)) {
+            const currentLocal = JSON.stringify(getSubscriptions());
+            const newCloud = JSON.stringify(cloudData);
+            if (currentLocal !== newCloud) {
+              localStorage.setItem(STORAGE_KEY, newCloud);
+              updateDashboard();
+              if (typeof updateShareLinksInDOM === 'function') {
+                updateShareLinksInDOM();
+              }
+              showToast('تمت مزامنة البيانات سحابياً في الوقت الفعلي ☁️⚡');
+            }
+          }
+        });
+
+        // Connection state listener
+        firebaseDbInstance.ref('.info/connected').on('value', (snap) => {
+          if (snap.val() === true) {
+            isCloudConnected = true;
+            updateCloudStatusUI(true);
+          } else {
+            isCloudConnected = false;
+            updateCloudStatusUI(false, 'جاري الاتصال بالسحابة...');
+          }
+        });
+
+      } catch (err) {
+        console.error('Firebase connection error:', err);
+        updateCloudStatusUI(false, 'خطأ في الاتصال بقاعدة البيانات');
+      }
+    }
+
+    function saveAndConnectFirebase() {
+      const input = document.getElementById('firebaseConfigInput').value;
+      const config = parseFirebaseConfig(input);
+
+      if (!config || !config.databaseURL) {
+        alert('يرجى لصق كود firebaseConfig بشكل صحيح. تأكد من وجود databaseURL في الإعدادات!');
+        return;
+      }
+
+      localStorage.setItem(FIREBASE_STORAGE_KEY, JSON.stringify(config, null, 2));
+      showToast('جاري الاتصال بقاعدة بيانات Firebase... ⏳');
+      
+      initCloudSync();
+
+      // Push current subscriptions to cloud to initialize database if empty
+      setTimeout(() => {
+        const currentSubs = getSubscriptions();
+        if (firebaseDbInstance) {
+          firebaseDbInstance.ref('hsy_subscriptions').set(currentSubs).then(() => {
+            showToast('تم ربط السحابة بنجاح ورفع كافة بيانات الزبائن! 🚀☁️');
+            closeCloudSyncModal();
+          }).catch(err => {
+            alert('تم حفظ الإعدادات، ولكن تعذر الكتابة في السحابة. يرجى التأكد من صلاحيات القواعد (Rules: ".read": true, ".write": true): ' + err.message);
+          });
+        }
+      }, 1000);
+    }
+
+    function disconnectCloud() {
+      if (confirm('هل تريد قطع الاتصال بقاعدة البيانات السحابية والعودة للتخزين المحلي فقط؟')) {
+        localStorage.removeItem(FIREBASE_STORAGE_KEY);
+        isCloudConnected = false;
+        firebaseAppInstance = null;
+        firebaseDbInstance = null;
+        updateCloudStatusUI(false);
+        document.getElementById('firebaseConfigInput').value = '';
+        showToast('تم قطع الاتصال بالسحابة');
+      }
+    }
+
+    function syncDataToCloud(list) {
+      if (firebaseDbInstance && isCloudConnected) {
+        try {
+          firebaseDbInstance.ref('hsy_subscriptions').set(list);
+        } catch(e) {
+          console.error('Failed to sync data to Firebase:', e);
+        }
+      }
+    }
+
+    function updateCloudStatusUI(connected, customMsg) {
+      const dot = document.getElementById('cloudStatusDot');
+      const text = document.getElementById('cloudStatusText');
+      const modalBox = document.getElementById('cloudModalStatusBox');
+      const modalTitle = document.getElementById('cloudModalStatusTitle');
+      const modalDesc = document.getElementById('cloudModalStatusDesc');
+      const disconnectBtn = document.getElementById('cloudDisconnectBtn');
+
+      if (connected) {
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)] animate-pulse';
+        if (text) text.innerHTML = '<span class="text-emerald-300 font-bold">سحابي مباشر (مزامنة نشطة ⚡)</span>';
+        if (modalBox) modalBox.className = 'p-3.5 rounded-2xl border border-emerald-500/40 bg-emerald-950/20 flex items-center justify-between';
+        if (modalTitle) modalTitle.textContent = 'حالة الاتصال: متصل بالسحابة بنجاح 🟢';
+        if (modalDesc) modalDesc.textContent = 'المزامنة الحية نشطة 100%! أي تعديل في الهاتف يظهر فوراً في الحاسوب.';
+        if (disconnectBtn) disconnectBtn.classList.remove('hidden');
+      } else {
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        if (text) text.innerHTML = '<span class="text-slate-300">مزامنة سحابية (اضغط للربط ☁️)</span>';
+        if (modalBox) modalBox.className = 'p-3.5 rounded-2xl border border-slate-800 bg-slate-900/40 flex items-center justify-between';
+        if (modalTitle) modalTitle.textContent = customMsg || 'حالة الاتصال: محلي فقط (غير متصل بالسحابة)';
+        if (modalDesc) modalDesc.textContent = 'البيانات تحفظ في هذا الجهاز فقط. اضغط للربط لتتزامن تلقائياً بين الهاتف والحاسوب.';
+        if (disconnectBtn) disconnectBtn.classList.add('hidden');
+      }
+    }
+
+    function shareCloudSetupLink() {
+      const savedConfig = localStorage.getItem(FIREBASE_STORAGE_KEY);
+      if (!savedConfig) {
+        alert('يرجى حفظ إعدادات السحابة أولاً قبل مشاركتها!');
+        return;
+      }
+      const encodedCfg = encodeURIComponent(savedConfig);
+      const url = `${window.location.origin}${window.location.pathname}#cloudSetup=${encodedCfg}`;
+      navigator.clipboard.writeText(url).then(() => {
+        showToast('تم نسخ رابط إعداد السحابة! افتحه على هاتفك ليرتبط بالسحابة فوراً 📱✨');
+      });
+    }
+
+    // Check if cloud setup was passed in URL hash
+    function checkUrlForCloudSetup() {
+      if (window.location.hash.startsWith('#cloudSetup=')) {
+        try {
+          const raw = decodeURIComponent(window.location.hash.substring(12));
+          const config = parseFirebaseConfig(raw);
+          if (config && config.databaseURL) {
+            localStorage.setItem(FIREBASE_STORAGE_KEY, JSON.stringify(config, null, 2));
+            if (window.history && window.history.replaceState) {
+              window.history.replaceState(null, '', window.location.pathname);
+            }
+            showToast('تم استيراد إعدادات السحابة تلقائياً من الرابط! ☁️🎉');
+            initCloudSync();
+          }
+        } catch(e) {
+          console.error(e);
+        }
+      }
     }
 
     function showBrandModal() {
