@@ -1092,13 +1092,16 @@ const firebaseConfig = {
           <span>فتح مركز تحكم الأدمن والنسخ الاحتياطي</span>
         </button>
       </div>
-    <!-- MODAL: OPEN ON PHONE (QR CODE & LINKS) -->
+    </div>
+  </div>
+
+  <!-- MODAL: OPEN ON PHONE (QR CODE & LINKS) -->
   <div id="phoneModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-md hidden flex items-center justify-center p-4 overflow-y-auto">
     <div class="glass-card rounded-3xl max-w-md w-full border border-cyan-500/40 p-6 space-y-4 shadow-2xl text-center my-auto">
       <div class="flex items-center justify-between pb-3 border-b border-slate-800 text-right">
         <h3 class="text-sm font-bold text-white flex items-center gap-2">
           <i data-lucide="smartphone" class="w-4 h-4 text-cyan-400"></i>
-          <span>فتح الموقع على الهاتف (Phone Link)</span>
+          <span>فتح الموقع على الهاتف أو الحاسوب (نقل البيانات)</span>
         </h3>
         <button onclick="closePhoneModal()" class="text-slate-400 hover:text-white p-1 rounded-lg">
           <i data-lucide="x" class="w-4 h-4"></i>
@@ -1107,24 +1110,24 @@ const firebaseConfig = {
 
       <!-- QR Code Container -->
       <div class="bg-white p-3 rounded-2xl inline-block shadow-2xl mx-auto my-1 border-4 border-cyan-400/40">
-        <img id="qrCodeImage" src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=https://reproduction-majority-particular-configure.trycloudflare.com" alt="QR Code" class="w-48 h-48 mx-auto object-contain">
+        <img id="qrCodeImage" src="" alt="QR Code" class="w-48 h-48 mx-auto object-contain">
       </div>
-      <p class="text-xs text-slate-300 font-semibold">امسح الكود بكاميرا الهاتف لفتح الموقع فوراً 📷</p>
+      <p class="text-xs text-slate-300 font-semibold">امسح الكود بكاميرا الهاتف لفتح الموقع مع جميع اشتراكاتك المحفوظة 📷</p>
 
-      <!-- Option 1: Public Cloudflare Link (Direct & Zero Password) -->
+      <!-- Option 1: Public Share Link With Data -->
       <div class="bg-slate-900/90 p-3.5 rounded-2xl border border-cyan-500/30 text-right space-y-2">
         <div class="flex items-center justify-between">
           <span class="text-xs font-bold text-cyan-400 flex items-center gap-1.5">
             <i data-lucide="globe" class="w-4 h-4"></i>
-            <span>الرابط العام (أرسله لأي شخص / يعمل من أي مكان)</span>
+            <span>الرابط الذكي (محفوظ به كل اشتراكاتك الحالية)</span>
           </span>
-          <span class="text-[10px] bg-cyan-500/20 text-cyan-300 px-2 py-0.5 rounded-full border border-cyan-500/30 font-bold">عالمي ومباشر 🌐</span>
+          <span class="text-[10px] bg-cyan-500/20 text-cyan-300 px-2 py-0.5 rounded-full border border-cyan-500/30 font-bold">مزامنة تلقائية 🌐</span>
         </div>
         <div class="flex items-center gap-2">
-          <input type="text" id="tunnelPhoneLink" readonly value="https://reproduction-majority-particular-configure.trycloudflare.com" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-cyan-300 font-mono select-all">
+          <input type="text" id="tunnelPhoneLink" readonly value="" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-cyan-300 font-mono select-all">
           <button onclick="copyTunnelPhoneLink()" class="bg-cyan-600 hover:bg-cyan-500 text-white px-3 py-1.5 rounded-xl text-xs font-bold transition">نسخ</button>
         </div>
-        <span class="text-[11px] text-slate-400 block">يعمل على أي هاتف أو حاسوب في العالم بدون أي كلمات مرور</span>
+        <span class="text-[11px] text-slate-400 block">انسخ هذا الرابط وافتحه في الحاسوب أو أي هاتف لتظهر لك نفس الاشتراكات فوراً</span>
       </div>
 
       <!-- Option 2: Wi-Fi Local Link -->
@@ -1205,26 +1208,106 @@ const firebaseConfig = {
     // Storage key for subscribers database
     const STORAGE_KEY = 'hsy_shop_subscribers_v4';
 
-    // Load Subscriptions from localStorage or initialize with the 1 customer
+    // Safe UTF-8 URL-safe Base64 encoding/decoding (so messaging apps never break links)
+    function encodeDataUrlSafe(obj) {
+      const json = JSON.stringify(obj);
+      const bytes = new TextEncoder().encode(json);
+      let binary = '';
+      for (let i = 0; i < bytes.length; i++) {
+        binary += String.fromCharCode(bytes[i]);
+      }
+      return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function decodeDataUrlSafe(str) {
+      let b64 = str.replace(/-/g, '+').replace(/_/g, '/');
+      while (b64.length % 4) b64 += '=';
+      const binary = atob(b64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      const json = new TextDecoder().decode(bytes);
+      return JSON.parse(json);
+    }
+
+    // Safe clipboard copy with mobile/HTTP fallback
+    function copyTextSafe(text, successMsg) {
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast(successMsg);
+        }).catch(() => {
+          fallbackCopyText(text, successMsg);
+        });
+      } else {
+        fallbackCopyText(text, successMsg);
+      }
+    }
+
+    function fallbackCopyText(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg);
+      } catch (e) {
+        showToast('تعذر النسخ التلقائي، انسخ الرابط يدوياً من الخانة');
+      }
+      document.body.removeChild(ta);
+    }
+
+    // Load Subscriptions from localStorage (with legacy key migration) or initialize with default
     function getSubscriptions() {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
         try {
-          return JSON.parse(saved);
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) return parsed;
         } catch (e) {
           console.error(e);
+        }
+      }
+      for (const legacyKey of ['hsy_shop_subscribers_v3', 'hsy_subscriptions_dzd']) {
+        const legacySaved = localStorage.getItem(legacyKey);
+        if (legacySaved) {
+          try {
+            const parsed = JSON.parse(legacySaved);
+            if (Array.isArray(parsed)) {
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+              return parsed;
+            }
+          } catch (e) {}
         }
       }
       return [...defaultSubscriptions];
     }
 
-    function saveSubscriptionsList(list) {
+    function syncBrowserUrlHash(list) {
+      try {
+        if (window.location.hash.startsWith('#cloudSetup=')) return;
+        const encoded = encodeDataUrlSafe(list);
+        const newHash = `#d=${encoded}`;
+        if (window.history && window.history.replaceState && window.location.hash !== newHash) {
+          window.history.replaceState(null, '', window.location.pathname + newHash);
+        }
+      } catch (e) {
+        console.error('Error syncing URL hash:', e);
+      }
+    }
+
+    function saveSubscriptionsList(list, skipCloudSync = false) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+      syncBrowserUrlHash(list);
       updateDashboard();
       if (typeof updateShareLinksInDOM === 'function') {
         updateShareLinksInDOM();
       }
-      if (typeof syncDataToCloud === 'function') {
+      if (!skipCloudSync && typeof syncDataToCloud === 'function') {
         syncDataToCloud(list);
       }
     }
@@ -1244,10 +1327,18 @@ const firebaseConfig = {
       document.getElementById('subStartDate').value = today;
       calculateExpiryDate();
 
-      // Check URL parameters for cloud setup
+      // Check URL parameters for cloud setup first
       if (typeof checkUrlForCloudSetup === 'function') {
         checkUrlForCloudSetup();
       }
+
+      // Immediately import subscriptions from URL hash (#d= or #data=) before rendering
+      if (typeof autoSyncDataFromHash === 'function') {
+        autoSyncDataFromHash();
+      }
+
+      // Ensure current browser URL bar always reflects saved subscriptions
+      syncBrowserUrlHash(getSubscriptions());
 
       // Initialize Realtime Cloud Sync
       if (typeof initCloudSync === 'function') {
@@ -2087,6 +2178,17 @@ const firebaseConfig = {
     // PHONE MODAL FUNCTIONS (QR & MOBILE LINKS)
     // ============================================
     function openPhoneModal() {
+      const shareUrl = getShareableUrlWithData();
+      const tunnelInput = document.getElementById('tunnelPhoneLink');
+      if (tunnelInput) tunnelInput.value = shareUrl;
+      const qrImg = document.getElementById('qrCodeImage');
+      if (qrImg) {
+        if (shareUrl.length <= 2400) {
+          qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(shareUrl)}`;
+        } else {
+          qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(window.location.origin + window.location.pathname)}`;
+        }
+      }
       document.getElementById('phoneModal').classList.remove('hidden');
       lucide.createIcons();
     }
@@ -2097,24 +2199,20 @@ const firebaseConfig = {
 
     function copyWifiPhoneLink() {
       const val = document.getElementById('wifiPhoneLink').value;
-      navigator.clipboard.writeText(val).then(() => {
-        showToast('تم نسخ رابط الواي فاي للهاتف 📋');
-      });
+      copyTextSafe(val, 'تم نسخ رابط الواي فاي للهاتف 📋');
     }
 
     function copyTunnelPhoneLink() {
-      const val = document.getElementById('tunnelPhoneLink').value;
-      navigator.clipboard.writeText(val).then(() => {
-        showToast('تم نسخ الرابط العام للهاتف 🌐');
-      });
+      const url = getShareableUrlWithData();
+      copyTextSafe(url, 'تم نسخ الرابط مع كافة الاشتراكات المحفوظة 🌐✨');
     }
 
-    // Generate Shareable Link with Full Saved Data Encoded
+    // Generate Shareable Link with Full Saved Data Encoded (URL-safe Base64)
     function getShareableUrlWithData() {
       const subs = getSubscriptions();
-      const payload = encodeURIComponent(JSON.stringify(subs));
+      const payload = encodeDataUrlSafe(subs);
       const baseUrl = window.location.origin + window.location.pathname;
-      return `${baseUrl}#data=${payload}`;
+      return `${baseUrl}#d=${payload}`;
     }
 
     function updateShareLinksInDOM() {
@@ -2123,6 +2221,8 @@ const firebaseConfig = {
       if (adminInput) adminInput.value = shareUrl;
       const quickInput = document.getElementById('quickAdminLinkInput');
       if (quickInput) quickInput.value = shareUrl;
+      const tunnelInput = document.getElementById('tunnelPhoneLink');
+      if (tunnelInput) tunnelInput.value = shareUrl;
       updateAdminReportPreview();
     }
 
@@ -2142,16 +2242,12 @@ const firebaseConfig = {
 
     function copyQuickAdminLink() {
       const url = getShareableUrlWithData();
-      navigator.clipboard.writeText(url).then(() => {
-        showToast('تم نسخ رابط لوحة الأدمن مع حفظ وتضمين كافة البيانات تلقائياً 📋✨');
-      });
+      copyTextSafe(url, 'تم نسخ رابط لوحة الأدمن مع حفظ وتضمين كافة الاشتراكات تلقائياً 📋✨');
     }
 
     function copyAdminPageLink() {
       const url = getShareableUrlWithData();
-      navigator.clipboard.writeText(url).then(() => {
-        showToast('تم نسخ الرابط المباشر مع حفظ وتضمين كافة البيانات تلقائياً 🔗✨');
-      });
+      copyTextSafe(url, 'تم نسخ الرابط المباشر مع حفظ وتضمين كافة الاشتراكات تلقائياً 🔗✨');
     }
 
     function generateAdminSummaryMessage() {
@@ -2275,8 +2371,7 @@ const firebaseConfig = {
         try {
           const json = JSON.parse(e.target.result);
           if (json && Array.isArray(json.subscriptions)) {
-            localStorage.setItem('hsy_subscriptions_dzd', JSON.stringify(json.subscriptions));
-            updateDashboard();
+            saveSubscriptionsList(json.subscriptions);
             showToast('تم استعادة النسخة الاحتياطية بنجاح! 🎉');
           } else {
             alert('الملف غير متوافق');
@@ -2291,31 +2386,39 @@ const firebaseConfig = {
     // Generate Shareable Cloud Data URL
     function generateDataShareLink() {
       const shareUrl = getShareableUrlWithData();
-      navigator.clipboard.writeText(shareUrl).then(() => {
-        showToast('تم نسخ الرابط الذكي مع حفظ وتضمين كافة البيانات لمشاركتها 🌐✨');
-      });
+      copyTextSafe(shareUrl, 'تم نسخ الرابط الذكي مع حفظ وتضمين كافة البيانات لمشاركتها 🌐✨');
     }
 
-    // Automatically save and sync data from link on load or on hashchange
+    // Automatically save and sync data from link (#d= Base64 or legacy #data= JSON)
     function autoSyncDataFromHash() {
-      if (window.location.hash.startsWith('#data=')) {
-        try {
-          const raw = decodeURIComponent(window.location.hash.substring(6));
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            saveSubscriptionsList(parsed);
-            if (window.history && window.history.replaceState) {
-              window.history.replaceState(null, '', window.location.pathname);
-            }
-            showToast(`تم حفظ ومزامنة بيانات (${parsed.length}) زبون تلقائياً من الرابط! 🎉`);
-          }
-        } catch(e) {
-          console.error('Error auto-syncing link data:', e);
+      const hash = window.location.hash || '';
+      try {
+        let parsed = null;
+        if (hash.startsWith('#d=')) {
+          parsed = decodeDataUrlSafe(hash.substring(3));
+        } else if (hash.startsWith('#data=')) {
+          const raw = decodeURIComponent(hash.substring(6));
+          parsed = JSON.parse(raw);
         }
+        if (Array.isArray(parsed)) {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+          syncBrowserUrlHash(parsed);
+          if (typeof updateDashboard === 'function') {
+            updateDashboard();
+          }
+          if (typeof updateShareLinksInDOM === 'function') {
+            updateShareLinksInDOM();
+          }
+          if (typeof syncDataToCloud === 'function') {
+            syncDataToCloud(parsed);
+          }
+          showToast(`تم حفظ ومزامنة بيانات (${parsed.length}) زبون تلقائياً من الرابط! 🎉`);
+        }
+      } catch(e) {
+        console.error('Error auto-syncing link data:', e);
       }
     }
 
-    window.addEventListener('load', autoSyncDataFromHash);
     window.addEventListener('hashchange', autoSyncDataFromHash);
 
     // Toast helper
